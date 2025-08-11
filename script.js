@@ -1,26 +1,124 @@
 /* -------------------- 1. DATA ------------------------------------- */
 const tree = {
-    id:"begin",type:"question",label:"Fremdkomponenten verwendet?",
-    children:[
-      { id:"antwort1",type:"answer",label:"Ja",
-        children:[
-          { id:"antJaFrei",type:"answerGroup",label:"Freizügige Lizenz",
-            children:[
-              {id:"FreiVar1",type:"strategy",label:"Maximale Verbreitung",license:"CERN-OHL-P"},
-              {id:"FreiVar2",type:"strategy",label:"Dual-Lizenzierung",   license:"CERN-OHL-S, CERN-OHL-P"},
-              {id:"FreiVar3",type:"strategy",label:"Maximale Kontrolle",  license:"CERN-OHL-S"}]},
-          { id:"antJaSchwach",type:"answerGroup",label:"Schwache Copyleft-Lizenz",
-            children:[
-              {id:"SchwachVar1",type:"strategy",label:"Dual-Lizenzierung",license:"CERN-OHL-S, CERN-OHL-W"},
-              {id:"SchwachVar2",type:"strategy",label:"Maximale Kontrolle",license:"CERN-OHL-S"}]},
-          { id:"antJaStark",type:"answerGroup",label:"Starke Copyleft-Lizenz",
-            children:[
-              {id:"StarkVar1",type:"strategy",label:"Maximale Kontrolle",license:"CERN-OHL-S"}]}]},
-      { id:"antwort2",type:"answer",label:"Nein",
-        children:[
-          {id:"antNeinVer", type:"strategy",label:"Maximale Verbreitung",license:"CERN-OHL-P"},
-          {id:"antNeinDual",type:"strategy",label:"Dual-Lizenzierung",   license:"CERN-OHL-S, CERN-OHL-W"},
-          {id:"antNeinMax", type:"strategy",label:"Maximale Kontrolle",  license:"CERN-OHL-S"}]}
+    id: "begin",
+    type: "question",
+    label: "Fremdkomponenten verwendet?",
+    info: "Werden fremde Komponenten (Designs) verwendet?",
+    children: [
+      /* ─── JA ──────────────────────────────────────────────────────── */
+      {
+        id: "antwort1",
+        type: "answer",
+        label: "Ja",
+        info: "Restriktivste Lizenz (stärkstes Copyleft) der verwendeten Komponenten?",
+        children: [
+          /* ---- Freizügige Lizenz ----------------------------------- */
+          {
+            id: "antJaFrei",
+            type: "answerGroup",
+            label: "Freizügige Lizenz",
+            info:
+              "Strategische Möglichkeiten",
+            children: [
+              {
+                id: "FreiVar1",
+                type: "strategy",
+                label: "Maximale Verbreitung",
+                license: "CERN-OHL-P",
+                info: "Mögliche Lizenzen für das Projekt/die Baugruppe"
+              },
+              {
+                id: "FreiVar2",
+                type: "strategy",
+                label: "Dual-Lizenzierung",
+                license: "CERN-OHL-S, CERN-OHL-P",
+                info: "Mögliche Lizenzen für das Projekt/die Baugruppe"
+              },
+              {
+                id: "FreiVar3",
+                type: "strategy",
+                label: "Maximale Kontrolle",
+                license: "CERN-OHL-S",
+                info: "Mögliche Lizenzen für das Projekt/die Baugruppe"
+              }
+            ]
+          },
+  
+          /* ---- Schwache Copyleft-Lizenz ---------------------------- */
+          {
+            id: "antJaSchwach",
+            type: "answerGroup",
+            label: "Schwache Copyleft-Lizenz",
+            info:
+              "Strategische Möglichkeiten",
+            children: [
+              {
+                id: "SchwachVar1",
+                type: "strategy",
+                label: "Dual-Lizenzierung",
+                license: "CERN-OHL-S, CERN-OHL-W",
+                info: "Mögliche Lizenzen für das Projekt/die Baugruppe"
+              },
+              {
+                id: "SchwachVar2",
+                type: "strategy",
+                label: "Maximale Kontrolle",
+                license: "CERN-OHL-S",
+                info: "Mögliche Lizenzen für das Projekt/die Baugruppe"
+              }
+            ]
+          },
+  
+          /* ---- Starke Copyleft-Lizenz ------------------------------ */
+          {
+            id: "antJaStark",
+            type: "answerGroup",
+            label: "Starke Copyleft-Lizenz",
+            info:
+              "Strategische Möglichkeiten",
+            children: [
+              {
+                id: "StarkVar1",
+                type: "strategy",
+                label: "Maximale Kontrolle",
+                license: "CERN-OHL-S",
+                info: "Mögliche Lizenzen für das Projekt/die Baugruppe"
+              }
+            ]
+          }
+        ]
+      },
+  
+      /* ─── NEIN ───────────────────────────────────────────────────── */
+      {
+        id: "antwort2",
+        type: "answer",
+        label: "Nein",
+        info: "Strategische Möglichkeiten",
+        children: [
+          {
+            id: "antNeinVer",
+            type: "strategy",
+            label: "Maximale Verbreitung",
+            license: "CERN-OHL-P",
+            info: "Mögliche Lizenzen für das Projekt/die Baugruppe"
+          },
+          {
+            id: "antNeinDual",
+            type: "strategy",
+            label: "Dual-Lizenzierung",
+            license: "CERN-OHL-S, CERN-OHL-W",
+            info: "Mögliche Lizenzen für das Projekt/die Baugruppe"
+          },
+          {
+            id: "antNeinMax",
+            type: "strategy",
+            label: "Maximale Kontrolle",
+            license: "CERN-OHL-S",
+            info: "Mögliche Lizenzen für das Projekt/die Baugruppe"
+          }
+        ]
+      }
     ]
   };
   
@@ -58,14 +156,26 @@ const tree = {
   const svg=d3.select("#canvas"),
         gLines=svg.append("g").attr("class","links"),
         gNodes=svg.append("g").attr("class","nodes");
+        gInfo  = svg.append("g").attr("class","info"); 
   
   /* -------------------- 5. BUILD TREE -------------------------------- */
   const root=d3.hierarchy(tree,d=>d.children);
   root.x0=root.y0=0;
   root.descendants().forEach(collapseAll);
   update(root);
+  showInfoSvg(root); 
   
   /* -------------------- 6. HELPERS ----------------------------------- */
+  function restoreFocus(n){
+    if (n._focusedChild) {
+      if (Array.isArray(n._savedChildren)) {
+        n.children = n._savedChildren;   // вернуть полный набор детей
+      }
+      n._focusedChild  = null;
+      n._savedChildren = null;
+    }
+  }
+  
   function collapseAll(d){
     if(d.children){
       d._children=d.children;
@@ -74,12 +184,27 @@ const tree = {
     }
   }
   function collapseDeep(n){
-    if(n._focusedChild) n._focusedChild=n._savedChildren=null;
-    if(n.children){
+    // 1) вернуть нормальных детей, если был «фокус»
+    restoreFocus(n);
+  
+    // 2) рекурсивно пройти по текущим children
+    if (n.children) {
       n.children.forEach(collapseDeep);
-      n._children=n.children; n.children=null;
+      n._children = n.children;   // спрятать поддерево
+      n.children  = null;
     }
-    n._children?.forEach(collapseDeep);
+  
+    // 3) на всякий случай пройтись и по _children (глубже)
+    if (n._children) {
+      n._children.forEach(c=>{
+        // важно: даже в скрытых поддеревьях снимаем фокусные пометки
+        restoreFocus(c);
+        // лицензии в глубине мы не создаём заранее, но на всякий случай чистим:
+        purgeLicenses(c);
+        // продолжаем сворачивание вниз
+        collapseDeep(c);
+      });
+    }
   }
   function straighten(p){
     if(p.children?.length===1){
@@ -96,67 +221,224 @@ const tree = {
     });
     const dx=p.x+boxW(p)/2 - (min+max)/2;
     if(Math.abs(dx)>1) p.children.forEach(c=>c.each(n=>n.x+=dx));
+  } 
+  function wrapLines(str, maxPx, font){
+    // создаём «невидимый» SVG-текст, чтобы точно мерить ширину
+    const probe = svg.append("text")
+                     .attr("font",font)
+                     .attr("visibility","hidden");
+  
+    const out=[], words=str.split(/\s+/);
+    let line="";
+    words.forEach(w=>{
+      probe.text(line ? line+" "+w : w);
+      if (probe.node().getComputedTextLength() > maxPx){
+        if(line) out.push(line);
+        line=w;
+      }else{
+        line = line ? line+" "+w : w;
+      }
+    });
+    if(line) out.push(line);
+    probe.remove();
+    return out;
+  }
+
+  function defaultInfo(d){
+    if(d.data.type === "license")  return "Mögliche Lizenzen für das Projekt/die Baugruppe";
+    if(d.data.type === "strategy") return "Strategische Möglichkeiten";
+    if(d.data.type === "answerGroup")
+        return "Restriktivste Lizenz (stärkstes Copyleft) der verwendeten Komponenten?";
+    return d.data.info || "";
   }
   
-  /* -------------------- 7. CLICK ------------------------------------- */
+  /* ➋ — замените текущую showInfoSvg на ЭТУ версию */
+function showInfoSvg(d){
+    const GAP   = 40,            // расстояние от текста до узла
+          MAX_W = 220,           // макс ширина одной строки
+          FS    = 13,            // font-size
+          LH    = 15,            // line-height
+          FONT  = `${FS}px "Open Sans",Arial`;
+  
+    // очищаем info-слой
+    gInfo.selectAll("*").remove();
+  
+    // исходный абзац
+    const raw = (d.data.info || defaultInfo(d))
+                  .replace(/<br\s*\/?>/gi,"\n");
+  
+    // разбиваем каждый параграф на строки, не длиннее MAX_W
+    const lines = raw.split(/\n+/)
+                     .flatMap(p => wrapLines(p, MAX_W, FONT));
+  
+    // реальная ширина блока = ширина самой длинной строки
+    const tmp    = svg.append("text")
+                      .attr("font",FONT)
+                      .attr("visibility","hidden");
+    let maxLineW = 0;
+    lines.forEach(l=>{
+       tmp.text(l);
+       maxLineW = Math.max(maxLineW, tmp.node().getComputedTextLength());
+    });
+    tmp.remove();
+  
+    const blockW = maxLineW;                 // без лишнего воздуха
+    const blockH = lines.length*LH;
+    const x      = d.x - GAP - blockW;       // ⇦ постоянный зазор
+    const y      = d.y + boxH(d)/2 - blockH/2;
+  
+    const g = gInfo.append("g")
+                   .attr("transform",`translate(${x},${y})`);
+  
+    g.selectAll("text")
+     .data(lines)
+     .enter()
+     .append("text")
+       .attr("x",0)
+       .attr("y",(l,i)=> (i+0.8)*LH)
+       .attr("font",FONT)
+       .attr("fill","#000")
+       .text(l=>l);
+  }
+  function resetStrategy(n){
+    // убрать динамически созданные лицензии на всех уровнях
+    purgeLicenses(n);
+  
+    // если сейчас раскрыто – складываем назад в _children
+    if (n.children) {
+      n._children = n.children;
+      n.children  = null;
+    }
+    // если уже было свернуто – ничего не делаем
+  }
+  function purgeLicenses(n){
+    if (n.children) {
+      n.children = n.children.filter(c => c.data.type !== "license");
+    }
+    if (n._children) {
+      n._children = n._children.filter(c => c.data.type !== "license");
+    }
+    (n.children  || []).forEach(purgeLicenses);
+    (n._children || []).forEach(purgeLicenses);
+  }
+  
+  
+/* -------------------- 7. CLICK ------------------------------------- */
 function click(e, d) {
-    let needUpdate = null;   // куда будем обновлять — d  или  d.parent
-  /* 1. Стратегия: создать / скрыть лицензии ------------------------- */
-if (d.data.type === "strategy") {
-    if (d.children) {                      // лицензии уже раскрыты → спрятать
-      d._children = d.children;
-      d.children  = null;
-    } else {                               // лицензий ещё нет → создать
-      d.children = splitLic(d.data.license).map((lic, i) => {
+    let needUpdate = null; // кого перерисовывать в итоге
   
-        // исходные данные лицензии
-        const licData = {
-          id   : `${d.data.id}_lic_${i}`,
-          type : "license",
-          label: lic,
-          color: licColor(lic)
-        };
+    /* 1) Стратегия: фокус + показать/спрятать лицензии ------------------ */
+    if (d.data.type === "strategy") {
+      // Сначала убедимся, что на текущем уровне нет «висячего» фокуса/лицензий
+      restoreFocus(d);          // снимает фокус с самого d, если вдруг был (редко)
+      purgeLicenses(d);         // чистим старые лицензии под стратегией
   
-        // **важно**: превращаем в d3-узел
-        const h = d3.hierarchy(licData);
-        h.depth  = d.depth + 1;   // tree() всё равно пересчитает, но пусть будет
-        h.parent = d;             // для обратной ссылки
+      const p = d.parent;
+      if (p) {
+        // Если родитель ещё не сфокусирован на этой стратегии — сфокусировать
+        if (p._focusedChild !== d) {
+          // Сохранить исходных детей родителя и оставить только выбранного
+          p._savedChildren = p.children.slice();
+          p._focusedChild  = d;
+          p.children       = [d];
+          // Развернуть выбранную стратегию (если была в _children)
+          if (d._children) { d.children = d._children; d._children = null; }
+          // Ниже стратегии всё аккуратно сворачиваем (кроме лицензий, их создадим заново)
+          d.children?.forEach(node => { purgeLicenses(node); collapseDeep(node); });
+        }
+      }
   
-        return h;
-      });
+      // Тоггл лицензий на самой стратегии
+      if (d.children && d.children.length && d.children[0].data.type === "license") {
+        // Лицензии уже раскрыты → спрятать
+        d._children = d.children;
+        d.children  = null;
+      } else {
+        // Создаём свежий набор лицензий
+        const licNodes = splitLic(d.data.license).map((lic, i) => {
+          const licData = {
+            id    : `${d.data.id}_lic_${i}`,
+            type  : "license",
+            label : lic,
+            color : licColor(lic)
+          };
+          const h = d3.hierarchy(licData);
+          h.depth  = d.depth + 1;
+          h.parent = d;
+          return h;
+        });
+        // Если под стратегией уже были какие‑то дети (не лицензии) — сохраняем их и прячем,
+        // показываем только лицензии (ожидаемое поведение шага выбора).
+        if (d.children && d.children.length) {
+          d._children = d.children;
+        }
+        d.children = licNodes;
+      }
+  
+      needUpdate = p || d; // перерисовываем минимум родителя, чтобы центрирование сработало
     }
-    needUpdate = d;
-  }
   
-    /* 2. Сброс фокуса (клик по родителю-контейнеру) ------------------- */
-    if (d._focusedChild) {
+    /* 2) Если кликнули по узлу с активным фокусом — снимаем его -------- */
+    else if (d._focusedChild) {
+      // вернуть исходных детей
       d.children        = d._savedChildren;
-      d._focusedChild   = d._savedChildren = null;
-      d.children.forEach(collapseDeep);
+      d._focusedChild   = null;
+      d._savedChildren  = null;
+  
+      // для каждого ребёнка: убрать лицензии,
+      // стратегии не сворачиваем насильно, только чистим лицензии
+      d.children.forEach(child => {
+        if (child.data.type === "strategy") {
+          resetStrategy(child);
+        } else {
+          // для answerGroup/answer идём глубже и снимаем фокусы
+          purgeLicenses(child);
+          collapseDeep(child);
+        }
+      });
+  
       needUpdate = d;
     }
   
-    /* 3. Фокусировка выбранного потомка ------------------------------- */
+    /* 3) Фокусировка выбранного потомка (в первый раз) ----------------- */
     else if (d.parent && !d.parent._focusedChild) {
-      d.parent._savedChildren = d.parent.children;   // запомнить всех детей
-      d.parent._focusedChild  = d;                   // кто сейчас в фокусе
-      d.parent.children       = [d];                 // оставить только выбранного
+      // у родителя сохраняем "копию" детей
+      d.parent._savedChildren = d.parent.children.slice();
+      d.parent._focusedChild  = d;          // кто в фокусе сейчас
+      d.parent.children       = [d];        // оставить только выбранного
   
+      // разворачиваем выбранного, а ниже всё аккуратно сворачиваем
       if (d._children) { d.children = d._children; d._children = null; }
-      d.children?.forEach(collapseDeep);
+      d.children?.forEach(node => {
+        purgeLicenses(node);
+        collapseDeep(node);
+      });
   
-      needUpdate = d.parent;         // рисуем с уровня родителя (он стал уже короче)
+      needUpdate = d.parent;
     }
   
-    /* 4. Обычный expand/collapse для остальных узлов ------------------ */
-    else if (!needUpdate) {
-      if (d.children) { d._children = d.children; d.children = null; }
-      else            { d.children = d._children; d._children = null; }
+    /* 4) Обычное expand/collapse для остальных узлов ------------------- */
+    else {
+      // Перед сворачиванием всегда снимаем фокус и чистим лицензии
+      if (d.children) {
+        restoreFocus(d);
+        purgeLicenses(d);
+        d._children = d.children;
+        d.children  = null;
+      } else {
+        // Перед разворачиванием — тоже снимаем возможные "висячие" фокусы внутри
+        if (d._children) {
+          d._children.forEach(n => { restoreFocus(n); purgeLicenses(n); });
+        }
+        d.children  = d._children;
+        d._children = null;
+      }
       needUpdate = d;
     }
   
-    /* итоговая перерисовка -------------------------------------------- */
+    // Итоговая перерисовка + обновление инфоблока
     update(needUpdate);
+    showInfoSvg(d);
   }
   /* -------------------- 8. UPDATE ------------------------------------ */
   function update(source){
@@ -256,5 +538,6 @@ if (d.data.type === "strategy") {
     d3.zoom().scaleExtent([0.5,2]).on("zoom",({transform})=>{
       gNodes.attr("transform",transform);
       gLines.attr("transform",transform);
+      gInfo .attr("transform",transform);
     })
   );

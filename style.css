@@ -55,7 +55,19 @@ svg{width:100%;height:100%;display:block;user-select:none}
 /* ─── подпись-лейбл (Ja/Nein в кружке) ─────────────────────────────── */
 .label rect{fill:#86ada2;rx:20;ry:20}
 
+.layout{display:flex;height:100vh}
 
+#infoBox{
+  width:320px;               /* фиксированная колонка слева */
+  padding:16px 20px;
+  font:15px/1.4 "Open Sans",Arial,sans-serif;
+  background:#fafafa;
+  border-right:1px solid #ddd;
+  overflow-y:auto;
+}
+
+#infoBox h3{margin:0 0 8px;font-size:17px;color:#385b2c}
+#infoBox p {margin:0 0 10px}
 
 
 
