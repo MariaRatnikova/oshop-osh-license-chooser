@@ -1,432 +1,566 @@
-/* -------------------- 1. DATA ------------------------------------- */
-const tree = {
-    id: "begin",
-    type: "question",
-    label: "Fremdkomponenten verwendet?",
-    info: "Werden fremde Komponenten (Designs) verwendet?",
-    children: [
-      {
-        id: "antwort1",
-        type: "answer",
-        label: "Ja",
-        info: "Restriktivste Lizenz (stärkstes Copyleft) der verwendeten Komponenten?",
-        children: [
-          {
-            id: "antJaFrei",
-            type: "answerGroup",
-            label: "Freizügige Lizenz",
-            info: "Strategische Möglichkeiten",
-            children: [
-              { id:"FreiVar1", type:"strategy", label:"Maximale Verbreitung", license:"CERN-OHL-P", info:"Mögliche Lizenzen für das Projekt/die Baugruppe" },
-              { id:"FreiVar2", type:"strategy", label:"Dual-Lizenzierung",    license:"CERN-OHL-S, CERN-OHL-P", info:"Mögliche Lizenzen für das Projekt/die Baugruppe" },
-              { id:"FreiVar3", type:"strategy", label:"Maximale Kontrolle",    license:"CERN-OHL-S", info:"Mögliche Lizenzen für das Projekt/die Baugruppe" }
-            ]
-          },
-          {
-            id: "antJaSchwach",
-            type: "answerGroup",
-            label: "Schwache Copyleft-Lizenz",
-            info: "Strategische Möglichkeiten",
-            children: [
-              { id:"SchwachVar1", type:"strategy", label:"Dual-Lizenzierung", license:"CERN-OHL-S, CERN-OHL-W", info:"Mögliche Lizenzen für das Projekt/die Baugruppe" },
-              { id:"SchwachVar2", type:"strategy", label:"Maximale Kontrolle", license:"CERN-OHL-S", info:"Mögliche Lizenzen für das Projekt/die Baugruppe" }
-            ]
-          },
-          {
-            id: "antJaStark",
-            type: "answerGroup",
-            label: "Starke Copyleft-Lizenz",
-            info: "Strategische Möglichkeiten",
-            children: [
-              { id:"StarkVar1", type:"strategy", label:"Maximale Kontrolle", license:"CERN-OHL-S", info:"Mögliche Lizenzen für das Projekt/die Baugruppe" }
-            ]
-          }
-        ]
-      },
-      {
-        id: "antwort2",
-        type: "answer",
-        label: "Nein",
-        info: "Strategische Möglichkeiten",
-        children: [
-          { id:"antNeinVer",  type:"strategy", label:"Maximale Verbreitung", license:"CERN-OHL-P", info:"Mögliche Lizenzen für das Projekt/die Baugruppe" },
-          { id:"antNeinDual", type:"strategy", label:"Dual-Lizenzierung",    license:"CERN-OHL-S, CERN-OHL-W", info:"Mögliche Lizenzen für das Projekt/die Baugruppe" },
-          { id:"antNeinMax",  type:"strategy", label:"Maximale Kontrolle",   license:"CERN-OHL-S", info:"Mögliche Lizenzen für das Projekt/die Baugruppe" }
-        ]
-      }
-    ]
-  };
-  
-  /* -------------------- 2. SVG LAYERS -------------------------------- */
-  const svg   = d3.select("#canvas");
-  const gLines= svg.append("g").attr("class","links");
-  const gNodes= svg.append("g").attr("class","nodes");
-  const gInfo = svg.append("g").attr("class","info");
-  
-  /* -------------------- 3. GEOMETRY & CANVAS (adaptive) --------------- */
-  /** Размеры узлов и шага дерева — по брейкпоинтам (без масштабирования). */
-  let NODE_W_WIDE, NODE_W, NODE_H, OVAL_W, OVAL_H, LIC_W, LIC_H;
-  let DX, DY;                        // шаги d3.tree()
-  let CANVAS_W, CANVAS_H;            // логический размер viewBox
-  let DUR = 220;                     // длительность анимаций
-  const PAD = 40;                    // внутренние поля холста
-  
-  function computeLayoutMetrics(){
-    // смотрим доступную ширину контейнера (CSS width/height задаёт фактическое окно)
-    const {width, height} = svg.node().getBoundingClientRect();
-  
-    // логический viewBox: делаем «чуть больше», чем физический пиксельный,
-    // чтобы текст и ноды выглядели одинаково на разных DPR
-    if (width <= 480){                // телефон
-      CANVAS_W = 680;  CANVAS_H = 900;
-      NODE_W_WIDE = 140; NODE_W = 108; NODE_H = 42;
-      OVAL_W = 64;  OVAL_H = 28;  LIC_W = 96; LIC_H = 20;
-      DX = NODE_W + 28; DY = 92;
-      DUR = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
-    } else if (width <= 1024){        // планшет / малый десктоп
-      CANVAS_W = 960;  CANVAS_H = 900;
-      NODE_W_WIDE = 160; NODE_W = 120; NODE_H = 44;
-      OVAL_W = 70;  OVAL_H = 30;  LIC_W = 100; LIC_H = 22;
-      DX = NODE_W + 32; DY = 96;
-      DUR = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200;
-    } else {                          // широкий экран
-      CANVAS_W = 1200; CANVAS_H = 900;
-      NODE_W_WIDE = 176; NODE_W = 132; NODE_H = 46;
-      OVAL_W = 76;  OVAL_H = 32;  LIC_W = 108; LIC_H = 22;
-      DX = NODE_W + 36; DY = 102;
-      DUR = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240;
+//* -------------------- 1) DATA ----------------------------------------- *
+// Tree model. Every node has: id, type, label, optional info and children.
+const decisionTreeData = {
+  id: "begin",                      // Unique identifier of the root node
+  type: "question",                 // Node category (drives styling)
+  label: "Fremdkomponenten verwendet?", // Visible title inside the box
+  info: "Werden fremde Komponenten (Designs) verwendet?", // Side info text
+  children: [                       // First level: answers “Ja / Nein”
+    {
+      id: "antwort1",               // “yes” branch id
+      type: "answer",               // Category = answer -> drawn as pill/oval
+      label: "Ja",                  // Visible text
+      info: "Restriktivste Lizenz (stärkstes Copyleft) der verwendeten Komponenten?", // Side info
+      children: [                   // Under “Ja” come three groups
+        {
+          id: "antJaFrei",          // Free license group id
+          type: "answerGroup",      // Category = group -> dark green box
+          label: "Freizügige Lizenz",
+          info: "Strategische Möglichkeiten",
+          children: [               // Strategies underneath that group
+            { id: "FreiVar1", type: "strategy", label: "Maximale Verbreitung", license: "CERN-OHL-P", info: "Mögliche Lizenzen für das Projekt/die Baugruppe" },
+            { id: "FreiVar2", type: "strategy", label: "Dual-Lizenzierung", license: "CERN-OHL-S, CERN-OHL-P", info: "Mögliche Lizenzen für das Projekt/die Baugruppe" },
+            { id: "FreiVar3", type: "strategy", label: "Maximale Kontrolle", license: "CERN-OHL-S", info: "Mögliche Lizenzen für das Projekt/die Baugruppe" }
+          ]
+        },
+        {
+          id: "antJaSchwach",       // Weak copyleft group id
+          type: "answerGroup",
+          label: "Schwache Copyleft-Lizenz",
+          info: "Strategische Möglichkeiten",
+          children: [
+            { id: "SchwachVar1", type: "strategy", label: "Dual-Lizenzierung", license: "CERN-OHL-S, CERN-OHL-W", info: "Mögliche Lizenzen für das Projekt/die Baugruppe" },
+            { id: "SchwachVar2", type: "strategy", label: "Maximale Kontrolle", license: "CERN-OHL-S", info: "Mögliche Lizenzen für das Projekt/die Baugruppe" }
+          ]
+        },
+        {
+          id: "antJaStark",         // Strong copyleft group id
+          type: "answerGroup",
+          label: "Starke Copyleft-Lizenz",
+          info: "Strategische Möglichkeiten",
+          children: [
+            { id: "StarkVar1", type: "strategy", label: "Maximale Kontrolle", license: "CERN-OHL-S", info: "Mögliche Lizenzen für das Projekt/die Baugruppe" }
+          ]
+        }
+      ]
+    },
+    {
+      id: "antwort2",               // “no” branch id
+      type: "answer",
+      label: "Nein",
+      info: "Strategische Möglichkeiten",
+      children: [                   // Strategies directly under “Nein”
+        { id: "antNeinVer", type: "strategy", label: "Maximale Verbreitung", license: "CERN-OHL-P", info: "Mögliche Lizenzen für das Projekt/die Baugruppe" },
+        { id: "antNeinDual", type: "strategy", label: "Dual-Lizenzierung", license: "CERN-OHL-S, CERN-OHL-W", info: "Mögliche Lizenzen für das Projekt/die Baugruppe" },
+        { id: "antNeinMax", type: "strategy", label: "Maximale Kontrolle", license: "CERN-OHL-S", info: "Mögliche Lizenzen für das Projekt/die Baugruppe" }
+      ]
     }
-  
-    // фиксируем viewBox (без масштабирования содержимого по клику)
-    svg.attr("viewBox", `0 0 ${CANVAS_W} ${CANVAS_H}`)
-       .attr("preserveAspectRatio", "xMidYMid meet");
+  ]
+};
+
+//* -------------------- 2) SVG LAYERS ---------------------------------- *
+// Main SVG root selection (expects <svg id="canvas"> in HTML).
+const svgRoot = d3.select("#canvas");                      // SVG container
+// Dedicated group for links/edges; drawing order: links go behind nodes.
+const layerLinksGroup = svgRoot.append("g").attr("class", "links");
+// Group that will hold all node <g> elements.
+const layerNodesGroup = svgRoot.append("g").attr("class", "nodes");
+// Optional group for an info panel rendered as SVG text.
+const layerInfoGroup = svgRoot.append("g").attr("class", "info");
+
+//* -------------------- 3) GEOMETRY & CANVAS (adaptive) ---------------- *
+// Node sizes and layout grid steps will be computed per breakpoint.
+let NODE_WIDTH_WIDE, NODE_WIDTH, NODE_HEIGHT, OVAL_WIDTH, OVAL_HEIGHT, LICENSE_WIDTH, LICENSE_HEIGHT; // node sizes
+let NODE_STEP_X, NODE_STEP_Y;                                 // d3.tree() steps (x,y)
+let CANVAS_WIDTH, CANVAS_HEIGHT;                              // logical viewBox size
+let ANIM_DURATION = 220;                                      // base animation duration (ms)
+const CANVAS_PADDING = 40;                                    // inner padding for centering
+
+// Compute sizes and layout grid based on the current rendered SVG size.
+function computeLayoutMetrics() {
+  // Read physical pixel size of the SVG element (after CSS).
+  const { width, height } = svgRoot.node().getBoundingClientRect();
+
+  // Choose a logical viewBox (kept constant across DPRs) + geometry.
+  if (width <= 480) {                             // Mobile/narrow
+    CANVAS_WIDTH = 680; CANVAS_HEIGHT = 900;     // logical drawing area
+    NODE_WIDTH_WIDE = 140; NODE_WIDTH = 108; NODE_HEIGHT = 42; // boxes
+    OVAL_WIDTH = 64; OVAL_HEIGHT = 28; LICENSE_WIDTH = 96; LICENSE_HEIGHT = 20;
+    NODE_STEP_X = NODE_WIDTH + 28; NODE_STEP_Y = 92;           // tree grid
+    ANIM_DURATION = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
+  } else if (width <= 1024) {                     // Tablet / small desktop
+    CANVAS_WIDTH = 960; CANVAS_HEIGHT = 900;
+    NODE_WIDTH_WIDE = 160; NODE_WIDTH = 120; NODE_HEIGHT = 44;
+    OVAL_WIDTH = 70; OVAL_HEIGHT = 30; LICENSE_WIDTH = 100; LICENSE_HEIGHT = 22;
+    NODE_STEP_X = NODE_WIDTH + 32; NODE_STEP_Y = 96;
+    ANIM_DURATION = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200;
+  } else {                                        // Wide desktop
+    CANVAS_WIDTH = 1200; CANVAS_HEIGHT = 900;
+    NODE_WIDTH_WIDE = 176; NODE_WIDTH = 132; NODE_HEIGHT = 46;
+    OVAL_WIDTH = 76; OVAL_HEIGHT = 32; LICENSE_WIDTH = 108; LICENSE_HEIGHT = 22;
+    NODE_STEP_X = NODE_WIDTH + 36; NODE_STEP_Y = 102;
+    ANIM_DURATION = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240;
   }
-  
-  const boxW=d=> d.data.type==="license" ? LIC_W
-              : d.data.id==="begin"      ? NODE_W_WIDE
-              : ["antwort1","antwort2"].includes(d.data.id) ? OVAL_W
-              : NODE_W;
-  
-  const boxH=d=> d.data.type==="license" ? LIC_H
-              : ["antwort1","antwort2"].includes(d.data.id) ? OVAL_H
-              : NODE_H;
-  
-  /* -------------------- 4. UTILS ------------------------------------- */
-  function split2(txt,max=18){
-    if(txt==="Dual-Lizenzierung") txt="Dual Lizenzierung";
-    if(txt.length<=4) return [txt];
-    if(!txt.includes(" ")){const m=Math.ceil(txt.length/2);return[txt.slice(0,m),txt.slice(m)];}
-    const i=txt.lastIndexOf(" ",max); if(i>0)return[txt.slice(0,i),txt.slice(i+1)];
-    const f=txt.indexOf(" ");return[txt.slice(0,f),txt.slice(f+1)];
+
+  // Apply a fixed viewBox so we can pan content inside without scaling it.
+  svgRoot
+    .attr("viewBox", `0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`)
+    .attr("preserveAspectRatio", "xMidYMid meet");
+}
+
+// Width helper: returns the box width for the given hierarchy node.
+const getNodeWidth = node =>
+  node.data.type === "license" ? LICENSE_WIDTH
+    : node.data.id === "begin" ? NODE_WIDTH_WIDE
+      : (["antwort1", "antwort2"].includes(node.data.id) ? OVAL_WIDTH : NODE_WIDTH);
+
+// Height helper: returns the box height for the given hierarchy node.
+const getNodeHeight = node =>
+  node.data.type === "license" ? LICENSE_HEIGHT
+    : (["antwort1", "antwort2"].includes(node.data.id) ? OVAL_HEIGHT : NODE_HEIGHT);
+
+//* -------------------- 4) UTILS --------------------------------------- *
+// Split a label into two lines (rough heuristic for German words).
+function splitIntoTwoLines(text, maxChars = 18) {
+  if (text === "Dual-Lizenzierung") text = "Dual Lizenzierung";        // soft hyphen
+  if (text.length <= 4) return [text];                                 // very short → one line
+  if (!text.includes(" ")) {                                           // no spaces -> split middle
+    const mid = Math.ceil(text.length / 2);
+    return [text.slice(0, mid), text.slice(mid)];
   }
-  function splitLic(s){return s.split(/,\s*/);}
-  const licColor = l => l.endsWith("-P") ? "blue" : l.endsWith("-W") ? "yellow" : "green";
-  function licClass(d,txt=false){
-    if(d.data.type==="license") return txt?d.data.color:"";
-    if(d.data.label?.startsWith?.("Dual")) return txt?"yellow":" yellow";
-    if(!d.data.license) return "";
-    const c=/-P\b/.test(d.data.license)?"blue":/-W\b/.test(d.data.license)?"yellow":"green";
-    return txt?c:c==="blue"?" blueBox":c==="yellow"?" yellow":" greenBox";
+  const cut = text.lastIndexOf(" ", maxChars);                          // try cut before limit
+  if (cut > 0) return [text.slice(0, cut), text.slice(cut + 1)];
+  const firstSpace = text.indexOf(" ");                                 // fallback: first space
+  return [text.slice(0, firstSpace), text.slice(firstSpace + 1)];
+}
+
+// Split license string like "CERN-OHL-S, CERN-OHL-W" -> ["CERN-OHL-S","CERN-OHL-W"]
+function splitLicenseList(listStr) { return listStr.split(/,\s*/); }
+
+// Map single license token to color-key used by CSS.
+const getLicenseColor = token =>
+  token.endsWith("-P") ? "blue" : token.endsWith("-W") ? "yellow" : "green";
+
+// Return CSS modifier class(es) for a node based on its licensing.
+function getLicenseClass(node, forText = false) {
+  // Explicit license node already has color.
+  if (node.data.type === "license") return forText ? node.data.color : "";
+
+  // Strategies titled “Dual …” are always yellow (visual language).
+  if (node.data.label?.startsWith?.("Dual")) return forText ? "yellow" : " yellow";
+
+  // For non-license nodes without license data -> no class.
+  if (!node.data.license) return "";
+
+  // Otherwise derive color from license list string.
+  const color =
+    /-P\b/.test(node.data.license) ? "blue" :
+      /-W\b/.test(node.data.license) ? "yellow" : "green";
+
+  // For text we return the color name; for boxes we map to a CSS class.
+  return forText
+    ? color
+    : color === "blue" ? " blueBox"
+      : color === "yellow" ? " yellow"
+        : " greenBox";
+}
+
+// If a parent has a single child, shift that subtree so the child is exactly under the parent.
+// This keeps the “selected path” visually vertical.
+function straightenSingleChild(parentNode) {
+  if (parentNode.children?.length === 1) {                         // only one child exists
+    const childNode = parentNode.children[0];                      // that single child
+    // Horizontal delta between parent center and child center:
+    const deltaX =
+      parentNode.x + getNodeWidth(parentNode) / 2 -
+      (childNode.x + getNodeWidth(childNode) / 2);
+    if (Math.abs(deltaX) > 1) childNode.each(n => n.x += deltaX);  // shift whole subtree
   }
-  
-  function straighten(p){
-    if(p.children?.length===1){
-      const c=p.children[0],dx=p.x+boxW(p)/2 - (c.x+boxW(c)/2);
-      if(Math.abs(dx)>1) c.each(n=>n.x+=dx);
-    }
-  }
-  function centerRow(p){
-    if(!(p.children?.length>1)) return;
-    let min=Infinity,max=-Infinity;
-    p.children.forEach(c=>{
-      const cx=c.x+boxW(c)/2;
-      if(cx<min)min=cx;if(cx>max)max=cx;
-    });
-    const dx=p.x+boxW(p)/2 - (min+max)/2;
-    if(Math.abs(dx)>1) p.children.forEach(c=>c.each(n=>n.x+=dx));
-  }
-  
-  function wrapLines(str, maxPx, font){
-    const probe = svg.append("text").attr("font",font).attr("visibility","hidden");
-    const out=[], words=str.split(/\s+/);
-    let line="";
-    words.forEach(w=>{
-      probe.text(line ? line+" "+w : w);
-      if (probe.node().getComputedTextLength() > maxPx){
-        if(line) out.push(line);
-        line=w;
-      }else{
-        line = line ? line+" "+w : w;
-      }
-    });
-    if(line) out.push(line);
-    probe.remove();
-    return out;
-  }
-  
-  function defaultInfo(d){
-    if(d.data.type === "license")  return "Mögliche Lizenzen für das Projekt/die Baugruppe";
-    if(d.data.type === "strategy") return "Strategische Möglichkeiten";
-    if(d.data.type === "answerGroup")
-        return "Restriktivste Lizenz (stärkstes Copyleft) der verwendeten Komponenten?";
-    return d.data.info || "";
-  }
-  
-  /* -------------------- 5. INFO PANEL -------------------------------- */
-  function showInfoSvg(d){
-    const GAP   = 40, MAX_W = 220, FS = 13, LH = 15,
-          FONT  = `${FS}px "Open Sans",Arial`;
-  
-    gInfo.selectAll("*").remove();
-  
-    const raw   = (d.data.info || defaultInfo(d)).replace(/<br\s*\/?>/gi,"\n");
-    const lines = raw.split(/\n+/).flatMap(p => wrapLines(p, MAX_W, FONT));
-  
-    const tmp = svg.append("text").attr("font",FONT).attr("visibility","hidden");
-    let maxLineW = 0;
-    lines.forEach(l=>{ tmp.text(l); maxLineW = Math.max(maxLineW, tmp.node().getComputedTextLength()); });
-    tmp.remove();
-  
-    const blockW = maxLineW;
-    const blockH = lines.length*LH;
-    const x      = d.x - GAP - blockW;
-    const y      = d.y + boxH(d)/2 - blockH/2;
-  
-    const g = gInfo.append("g").attr("transform",`translate(${x},${y})`);
-    g.selectAll("text")
-     .data(lines)
-     .enter()
-     .append("text")
-       .attr("x",0).attr("y",(l,i)=> (i+0.8)*LH)
-       .attr("font",FONT).attr("fill","#000")
-       .text(l=>l);
-  }
-  
-  /* -------------------- 6. STATE HELPERS ------------------------------ */
-  function restoreFocus(n){
-    if (n._focusedChild) {
-      if (Array.isArray(n._savedChildren)) n.children = n._savedChildren;
-      n._focusedChild  = null;
-      n._savedChildren = null;
-    }
-  }
-  function collapseAll(d){
-    if(d.children){
-      d._children=d.children;
-      d._children.forEach(collapseAll);
-      d.children=null;
-    }
-  }
-  function purgeLicenses(n){
-    if (n.children)  n.children  = n.children .filter(c => c.data.type !== "license");
-    if (n._children) n._children = n._children.filter(c => c.data.type !== "license");
-    (n.children  || []).forEach(purgeLicenses);
-    (n._children || []).forEach(purgeLicenses);
-  }
-  function resetStrategy(n){
-    purgeLicenses(n);
-    if (n.children) { n._children = n.children; n.children  = null; }
-  }
-  function collapseDeep(n){
-    restoreFocus(n);
-    if (n.children) {
-      n.children.forEach(collapseDeep);
-      n._children = n.children;
-      n.children  = null;
-    }
-    if (n._children) {
-      n._children.forEach(c=>{
-        restoreFocus(c);
-        purgeLicenses(c);
-        collapseDeep(c);
-      });
-    }
-  }
-  
-  /* -------------------- 7. CLICK (как договаривались) ----------------- */
-  function click(e, d) {
-    let needUpdate = null;
-  
-    if (d.data.type === "strategy") {
-      restoreFocus(d);
-      purgeLicenses(d);
-  
-      const p = d.parent;
-      if (p && p._focusedChild !== d) {
-        p._savedChildren = p.children.slice();
-        p._focusedChild  = d;
-        p.children       = [d];
-        if (d._children) { d.children = d._children; d._children = null; }
-        d.children?.forEach(node => { purgeLicenses(node); collapseDeep(node); });
-      }
-  
-      if (d.children && d.children.length && d.children[0].data.type === "license") {
-        d._children = d.children; d.children  = null;
-      } else {
-        const licNodes = splitLic(d.data.license).map((lic, i) => {
-          const licData = { id:`${d.data.id}_lic_${i}`, type:"license", label:lic, color:licColor(lic) };
-          const h = d3.hierarchy(licData); h.depth = d.depth + 1; h.parent = d; return h;
-        });
-        if (d.children && d.children.length) d._children = d.children;
-        d.children = licNodes;
-      }
-      needUpdate = p || d;
-    }
-    else if (d._focusedChild) {
-      d.children        = d._savedChildren;
-      d._focusedChild   = null;
-      d._savedChildren  = null;
-      d.children.forEach(child => {
-        if (child.data.type === "strategy") resetStrategy(child);
-        else { purgeLicenses(child); collapseDeep(child); }
-      });
-      needUpdate = d;
-    }
-    else if (d.parent && !d.parent._focusedChild) {
-      d.parent._savedChildren = d.parent.children.slice();
-      d.parent._focusedChild  = d;
-      d.parent.children       = [d];
-      if (d._children) { d.children = d._children; d._children = null; }
-      d.children?.forEach(node => { purgeLicenses(node); collapseDeep(node); });
-      needUpdate = d.parent;
-    }
-    else {
-      if (d.children) {
-        restoreFocus(d);
-        purgeLicenses(d);
-        d._children = d.children; d.children = null;
-      } else {
-        if (d._children) d._children.forEach(n => { restoreFocus(n); purgeLicenses(n); });
-        d.children  = d._children; d._children = null;
-      }
-      needUpdate = d;
-    }
-  
-    update(needUpdate);
-    showInfoSvg(d);
-  }
-  
-  /* -------------------- 8. RENDER / UPDATE ---------------------------- */
-  /** Без масштабирования: только считаем координаты и СДВИГАЕМ в рамки canvas. */
-  function update(source){
-    const MIN = 1;
-  
-    d3.tree().nodeSize([DX, DY])
-      .separation((a,b)=>(a.parent!==b.parent)?1:Math.max((boxW(a)+boxW(b))/(2*DX),MIN))
-      (root);
-  
-    // выравнивание Ja/Nein
-    if(root.children?.length===2 && !root._focusedChild){
-      const [l,r]=root.children,dx=root.x-(l.x+r.x)/2;
-      if(dx){l.each(n=>n.x+=dx);r.each(n=>n.x+=dx);}
-    }
-  
-    // выпрямление веток/центрирование строк
-    const post=root.descendants().slice().reverse();
-    post.forEach(straighten); post.forEach(centerRow);
-  
-    // --- вычисляем bbox содержимого в «логических» координатах
-    let xmin= 1e9, ymin= 1e9, xmax=-1e9, ymax=-1e9;
-    root.descendants().forEach(d=>{
-      const x0=d.x, y0=d.y, x1=d.x+boxW(d), y1=d.y+boxH(d);
-      if(x0<xmin)xmin=x0; if(y0<ymin)ymin=y0;
-      if(x1>xmax)xmax=x1; if(y1>ymax)ymax=y1;
-    });
-  
-    // желаемые габариты внутри фиксированного холста (без масштабирования):
-    const contentW = (xmax - xmin);
-    const contentH = (ymax - ymin);
-  
-    // сдвигаем контент так, чтобы он лежал в CANVAS с отступами PAD
-    const freeW = Math.max(CANVAS_W - 2*PAD - contentW, 0);
-    const freeH = Math.max(CANVAS_H - 2*PAD - contentH, 0);
-  
-    const shiftX = PAD + freeW/2 - xmin;   // центрируем по ширине (если помещается)
-    const shiftY = PAD - ymin;             // по высоте прижимаем к верху (или тоже центрировать — на вкус)
-  
-    // применяем СДВИГ (без скейла!)
-    // делаем это анимацией transform у групп нод и линий
-    const t = d3.transition().duration(DUR);
-    gNodes.transition(t).attr("transform", `translate(${shiftX},${shiftY})`);
-    gLines.transition(t).attr("transform", `translate(${shiftX},${shiftY})`);
-    gInfo .transition(t).attr("transform", `translate(${shiftX},${shiftY})`);
-  
-    // LINES: обычная отрисовка
-    gLines.selectAll("path")
-      .data(root.links(), d=>d.target.data.id)
-      .join(
-        enter=>enter.append("path").attr("class","link")
-                   .attr("d",d=>diag({source,target:source}))
-                   .call(p=>p.transition().duration(DUR).attr("d",diag)),
-        update=>update.transition().duration(DUR).attr("d",diag),
-        exit  =>exit.transition().duration(DUR/1.5)
-                   .attr("d",d=>diag({source,target:source})).remove()
-      );
-  
-    // NODES
-    const node=gNodes.selectAll("g.node")
-        .data(root.descendants(), d=>d.data.id);
-  
-    const enter=node.enter().append("g")
-        .attr("class",d=>"node "+d.data.type+licClass(d))
-        .attr("transform",`translate(${source.x0??source.x},${source.y0??source.y})`)
-        .on("click",click);
-  
-    enter.filter(d=>d.data.type!=="license").append("rect")
-        .attr("width",boxW).attr("height",boxH)
-        .attr("rx",d=>d.data.type==="answer"?20:4)
-        .attr("ry",d=>d.data.type==="answer"?20:4);
-  
-    enter.each(function(d){
-      const lines= d.data.type==="license"? [d.data.label]
-                 : d.data.type==="answer" ? [d.data.label]
-                 : split2(d.data.label);
-      const g=d3.select(this),lh=14;
-      const t=g.append("text")
-        .attr("text-anchor","middle").attr("dominant-baseline","middle")
-        .attr("x",boxW(d)/2).attr("y",boxH(d)/2-(lines.length-1)*lh/2)
-        .attr("fill", d.data.type==="license"
-                       ? (d.data.color==="yellow"?"#d4a400"
-                         :d.data.color==="blue"  ?"#3d78bf"
-                         :"#4f7015")
-                       : null)
-        .attr("font-weight",d.data.type==="license"?"700":null);
-      t.selectAll("tspan").data(lines).enter().append("tspan")
-        .attr("x",boxW(d)/2).attr("dy",(l,i)=>i?lh:0).text(l=>l);
-    });
-  
-    node.merge(enter).transition().duration(DUR)
-        .attr("transform",d=>`translate(${d.x},${d.y})`);
-    node.exit().transition().duration(DUR/1.5)
-        .attr("transform",d=>`translate(${source.x},${source.y})`).remove();
-  
-    root.descendants().forEach(d=>{d.x0=d.x;d.y0=d.y;});
-  }
-  
-  /* -------------------- 9. LINK PATH --------------------------------- */
-  function diag(d){
-    const x0=d.source.x+boxW(d.source)/2,
-          y0=d.source.y+boxH(d.source),
-          x1=d.target.x+boxW(d.target)/2,
-          y1=d.target.y;
-    return Math.abs(x1-x0)<1
-        ? `M${x0},${y0} V${y1}`
-        : `M${x0},${y0} V${y1-10} H${x1} V${y1}`;
-  }
-  
-  /* -------------------- 10. BOOTSTRAP & RESIZE ------------------------ */
-  const root=d3.hierarchy(tree,d=>d.children);
-  
-  // первичная инициализация
-  computeLayoutMetrics();
-  root.x0=root.y0=0;
-  root.descendants().forEach(collapseAll);
-  update(root);
-  showInfoSvg(root);
-  
-  // адаптация к ресайзу: пересчитываем метрики и просто ПЕРЕРИСОВЫВАЕМ (без скейла)
-  const ro = new ResizeObserver(() => {
-    computeLayoutMetrics();
-    update(root);
+}
+
+// If a parent has many children, center the whole row under the parent.
+// This reduces visual drift when siblings are very wide/narrow.
+function centerSiblingsUnderParent(parentNode) {
+  if (!(parentNode.children?.length > 1)) return;                  // nothing to center
+  let minCenter = Infinity, maxCenter = -Infinity;                 // track left/rightmost centers
+  parentNode.children.forEach(c => {
+    const cx = c.x + getNodeWidth(c) / 2;                          // each child center X
+    if (cx < minCenter) minCenter = cx;
+    if (cx > maxCenter) maxCenter = cx;
   });
-  ro.observe(svg.node());
+  const desiredCenter = parentNode.x + getNodeWidth(parentNode) / 2; // parent center X
+  const currentCenter = (minCenter + maxCenter) / 2;               // row center
+  const deltaX = desiredCenter - currentCenter;                    // amount to move row by
+  if (Math.abs(deltaX) > 1) parentNode.children.forEach(c => c.each(n => n.x += deltaX));
+}
+
+// Simple multi-line text wrapper that measures text width using a hidden <text>.
+function wrapTextToWidth(raw, maxPixelWidth, fontSpec) {
+  const measurer = svgRoot.append("text")                // add hidden measurer text
+    .attr("font", fontSpec)
+    .attr("visibility", "hidden");
+  const lines = [];                                      // output lines
+  const words = raw.split(/\s+/);                        // tokenize by spaces
+  let current = "";                                      // current growing line
+  words.forEach(word => {
+    measurer.text(current ? current + " " + word : word);               // try candidate
+    if (measurer.node().getComputedTextLength() > maxPixelWidth) {      // too wide?
+      if (current) lines.push(current);                                  // commit previous
+      current = word;                                                    // start new line
+    } else {
+      current = current ? current + " " + word : word;                   // keep growing
+    }
+  });
+  if (current) lines.push(current);                       // flush last line
+  measurer.remove();                                      // cleanup measurer
+  return lines;
+}
+
+// Fallback info text per node type when explicit node.info is missing.
+function getDefaultInfoText(node) {
+  if (node.data.type === "license") return "Mögliche Lizenzen für das Projekt/die Baugruppe";
+  if (node.data.type === "strategy") return "Strategische Möglichkeiten";
+  if (node.data.type === "answerGroup")
+    return "Restriktivste Lizenz (stärkstes Copyleft) der verwendeten Komponenten?";
+  return node.data.info || "";
+}
+
+//* -------------------- 5) INFO PANEL (SVG) ---------------------------- *
+// Renders a wrapped text block left to the clicked node as side-help.
+function renderInfoPanel(node) {
+  const SIDE_GAP = 40;                 // distance between node and text block
+  const MAX_LINE_W = 220;                // max width for wrapping (px in viewBox)
+  const FONT_SIZE = 13;                 // font size (px)
+  const LINE_H = 15;                 // line height (px)
+  const FONT_SPEC = `${FONT_SIZE}px "Open Sans",Arial`; // font shorthand
+
+  layerInfoGroup.selectAll("*").remove();                                 // clear previous panel
+
+  // Normalize content: replace <br> with newlines and wrap to width.
+  const rawText = (node.data.info || getDefaultInfoText(node)).replace(/<br\s*\/?>/gi, "\n");
+  const wrappedLines = rawText.split(/\n+/).flatMap(p => wrapTextToWidth(p, MAX_LINE_W, FONT_SPEC));
+
+  // Measure widest line to compute block box.
+  const probe = svgRoot.append("text").attr("font", FONT_SPEC).attr("visibility", "hidden");
+  let widest = 0;
+  wrappedLines.forEach(line => {
+    probe.text(line);
+    widest = Math.max(widest, probe.node().getComputedTextLength());
+  });
+  probe.remove();
+
+  const blockWidth = widest;                      // text block width
+  const blockHeight = wrappedLines.length * LINE_H;// text block height
+  // Position the block: left to node, vertically centered to node box.
+  const blockX = node.x - SIDE_GAP - blockWidth;
+  const blockY = node.y + getNodeHeight(node) / 2 - blockHeight / 2;
+
+  // Create a group and place each line as separate <text>.
+  const g = layerInfoGroup.append("g").attr("transform", `translate(${blockX},${blockY})`);
+  g.selectAll("text")
+    .data(wrappedLines)
+    .enter()
+    .append("text")
+    .attr("x", 0)
+    .attr("y", (l, i) => (i + 0.8) * LINE_H)    // baseline offset per line
+    .attr("font", FONT_SPEC)
+    .attr("fill", "#000")
+    .text(l => l);
+}
+
+//* -------------------- 6) STATE HELPERS (focus / collapse) ------------- *
+// Remove “focused child” state from a node (restore full children list).
+function clearFocusState(node) {
+  if (node._focusedChild) {                      // only when focus existed
+    if (Array.isArray(node._savedChildren)) node.children = node._savedChildren; // restore all
+    node._focusedChild = null;                  // clear marker
+    node._savedChildren = null;                  // forget backup
+  }
+}
+
+// Collapse entire tree into _children recursively (initial state & cleanups).
+function collapseAllSubtrees(node) {
+  if (node.children) {                           // has visible children?
+    node._children = node.children;              // move them to hidden store
+    node._children.forEach(collapseAllSubtrees); // recurse down
+    node.children = null;                        // hide at this level
+  }
+}
+
+// Remove any license leaf nodes below a node (used when switching choices).
+function removeLicenseChildren(node) {
+  if (node.children) node.children = node.children.filter(c => c.data.type !== "license");
+  if (node._children) node._children = node._children.filter(c => c.data.type !== "license");
+  (node.children || []).forEach(removeLicenseChildren);
+  (node._children || []).forEach(removeLicenseChildren);
+}
+
+// Reset a “strategy” node: remove license leaves and collapse its subtree.
+function resetStrategyNode(node) {
+  removeLicenseChildren(node);                    // drop license leaves
+  if (node.children) {                            // if had children visible
+    node._children = node.children;               // move to hidden
+    node.children = null;                        // hide
+  }
+}
+
+// Deeply collapse a subtree, also removing focus and license leaves.
+function collapseSubtreeDeep(node) {
+  clearFocusState(node);                          // clear focus if any
+  if (node.children) {                            // visible children?
+    node.children.forEach(collapseSubtreeDeep);   // collapse deeper first
+    node._children = node.children;               // store hidden
+    node.children = null;                        // hide current level
+  }
+  if (node._children) {                           // even hidden children?
+    node._children.forEach(c => {                 // clean each hidden child
+      clearFocusState(c);
+      removeLicenseChildren(c);
+      collapseSubtreeDeep(c);
+    });
+  }
+}
+
+//* -------------------- 7) CLICK HANDLER (focus logic) ------------------ *
+// Implements the UX: after choosing an option, hide siblings, bring the
+// chosen node under parent; clicking the parent goes one step back.
+function handleNodeClick(event, node) {
+  let nodeToReLayout = null;                      // where to re-run layout from
+
+  if (node.data.type === "strategy") {
+    // We are at a strategy; ensure clean state before toggling licenses.
+    clearFocusState(node);                        // ensure no stale focus
+    removeLicenseChildren(node);                  // remove any old license leaves
+
+    const parent = node.parent;
+    if (parent && parent._focusedChild !== node) {
+      parent._savedChildren = parent.children.slice(); // backup all siblings
+      parent._focusedChild = node;                    // mark focus
+      parent.children = [node];                  // keep only chosen one
+      if (node._children) { node.children = node._children; node._children = null; } // expand
+      node.children?.forEach(child => {                // clean deeper
+        removeLicenseChildren(child);
+        collapseSubtreeDeep(child);
+      });
+    }
+
+    // Toggle license leaves under this strategy (two-line labels under box).
+    if (node.children && node.children.length && node.children[0].data.type === "license") {
+      node._children = node.children; node.children = null;  // hide license leaves
+    } else {
+      // Create license leaf nodes on the fly from node.data.license string.
+      const licenseLeaves = splitLicenseList(node.data.license).map((lic, idx) => {
+        const licData = { id: `${node.data.id}_lic_${idx}`, type: "license", label: lic, color: getLicenseColor(lic) };
+        const licNode = d3.hierarchy(licData);           // wrap as hierarchy node
+        licNode.depth = node.depth + 1;                  // keep depth consistent
+        licNode.parent = node;                            // assign parent
+        return licNode;
+      });
+      if (node.children && node.children.length) node._children = node.children; // preserve any
+      node.children = licenseLeaves;                       // attach new leaves
+    }
+
+    nodeToReLayout = parent || node;                       // re-layout starting here
+  }
+  else if (node._focusedChild) {                           // clicked parent to go **back**
+    node.children = node._savedChildren;            // restore full sibling set
+    node._focusedChild = null;                           // clear focus markers
+    node._savedChildren = null;
+    node.children.forEach(child => {                       // clean each child subtree
+      if (child.data.type === "strategy") resetStrategyNode(child);
+      else { removeLicenseChildren(child); collapseSubtreeDeep(child); }
+    });
+    nodeToReLayout = node;
+  }
+  else if (node.parent && !node.parent._focusedChild) {    // choose one of siblings
+    node.parent._savedChildren = node.parent.children.slice(); // backup siblings
+    node.parent._focusedChild = node;                          // mark this one
+    node.parent.children = [node];                        // keep only chosen one
+    if (node._children) { node.children = node._children; node._children = null; } // expand
+    node.children?.forEach(child => {                           // clean deeper
+      removeLicenseChildren(child);
+      collapseSubtreeDeep(child);
+    });
+    nodeToReLayout = node.parent;
+  }
+  else {                                                    // generic expand/collapse fallback
+    if (node.children) {                                    // has visible children? collapse
+      clearFocusState(node);
+      removeLicenseChildren(node);
+      node._children = node.children;
+      node.children = null;
+    } else {                                                // expand from hidden children
+      if (node._children) node._children.forEach(n => { clearFocusState(n); removeLicenseChildren(n); });
+      node.children = node._children;
+      node._children = null;
+    }
+    nodeToReLayout = node;
+  }
+
+  renderAndLayout(nodeToReLayout);                          // recompute layout + redraw
+  renderInfoPanel(node);                                    // update info panel to clicked node
+}
+
+//* -------------------- 8) RENDER / UPDATE ----------------------------- *
+// Main render function: computes tree layout, recenters content inside a
+// fixed viewBox, draws/updates links and nodes with transitions.
+function renderAndLayout(sourceNode) {
+  const MIN_SEPARATION = 1;                                // minimal sibling spacing coefficient
+
+  // 1) Compute tree layout (x/y for each node) with nodeSize grid.
+  d3.tree()
+    .nodeSize([NODE_STEP_X, NODE_STEP_Y])                  // grid step for nodes
+    .separation((a, b) =>                                  // sibling spacing rule
+      (a.parent !== b.parent)
+        ? 1
+        : Math.max((getNodeWidth(a) + getNodeWidth(b)) / (2 * NODE_STEP_X), MIN_SEPARATION)
+    )(root);                                               // mutate root with x/y
+
+  // 2) Keep “Ja/Nein” symmetric until a focus is chosen.
+  if (root.children?.length === 2 && !root._focusedChild) {
+    const [leftChild, rightChild] = root.children;
+    const deltaX = root.x - (leftChild.x + rightChild.x) / 2; // move row center to root center
+    if (deltaX) { leftChild.each(n => n.x += deltaX); rightChild.each(n => n.x += deltaX); }
+  }
+
+  // 3) Post-processing: make selected path vertical and center sibling rows.
+  const postOrder = root.descendants().slice().reverse(); // bottom-up order
+  postOrder.forEach(straightenSingleChild);               // align single child columns
+  postOrder.forEach(centerSiblingsUnderParent);           // center rows under parents
+
+  // 4) Compute content bounds (logical coordinates) to center inside canvas.
+  let xmin = 1e9, ymin = 1e9, xmax = -1e9, ymax = -1e9; // init bbox extremes
+  root.descendants().forEach(n => {                       // compute bbox of all node boxes
+    const x0 = n.x, y0 = n.y, x1 = n.x + getNodeWidth(n), y1 = n.y + getNodeHeight(n);
+    if (x0 < xmin) xmin = x0; if (y0 < ymin) ymin = y0;
+    if (x1 > xmax) xmax = x1; if (y1 > ymax) ymax = y1;
+  });
+  const contentW = (xmax - xmin);                         // width of all content
+  const contentH = (ymax - ymin);                         // height of all content
+
+  // 5) Decide how to shift content so it sits nicely inside fixed viewBox (no scaling).
+  const freeW = Math.max(CANVAS_WIDTH - 2 * CANVAS_PADDING - contentW, 0);  // leftover width
+  const freeH = Math.max(CANVAS_HEIGHT - 2 * CANVAS_PADDING - contentH, 0);  // leftover height
+  const shiftX = CANVAS_PADDING + freeW / 2 - xmin;        // center horizontally if space
+  const shiftY = CANVAS_PADDING - ymin;                    // pin to top (or center if you prefer)
+
+  // 6) Apply shift to all layers with a smooth transition.
+  const tr = d3.transition().duration(ANIM_DURATION);     // global transition
+  layerNodesGroup.transition(tr).attr("transform", `translate(${shiftX},${shiftY})`);
+  layerLinksGroup.transition(tr).attr("transform", `translate(${shiftX},${shiftY})`);
+  layerInfoGroup.transition(tr).attr("transform", `translate(${shiftX},${shiftY})`);
+
+  // 7) LINKS: draw/update/remove with orthogonal path generator.
+  layerLinksGroup.selectAll("path")
+    .data(root.links(), link => link.target.data.id)       // key by target node id
+    .join(
+      enterSel => enterSel.append("path")
+        .attr("class", "link")
+        .attr("d", link => buildOrthogonalLinkPath({ source: sourceNode, target: sourceNode })) // start collapsed
+        .call(sel => sel.transition().duration(ANIM_DURATION).attr("d", buildOrthogonalLinkPath)),
+      updateSel => updateSel.transition().duration(ANIM_DURATION).attr("d", buildOrthogonalLinkPath),
+      exitSel => exitSel.transition().duration(ANIM_DURATION / 1.5)
+        .attr("d", link => buildOrthogonalLinkPath({ source: sourceNode, target: sourceNode }))
+        .remove()
+    );
+
+  // 8) NODES: data join keyed by node id.
+  const nodeJoin = layerNodesGroup.selectAll("g.node")
+    .data(root.descendants(), n => n.data.id);
+
+  // ENTER: create <g>, append rect + text, attach click handler.
+  const nodeEnter = nodeJoin.enter().append("g")
+    .attr("class", n => "node " + n.data.type + getLicenseClass(n)) // styling classes
+    .attr("transform", `translate(${sourceNode.x0 ?? sourceNode.x},${sourceNode.y0 ?? sourceNode.y})`) // start at old pos
+    .on("click", handleNodeClick);                                  // click → focus/expand
+
+  // Rectangles (skip for pure “license” leaves which are rendered as text only).
+  nodeEnter.filter(n => n.data.type !== "license").append("rect")
+    .attr("width", getNodeWidth)
+    .attr("height", getNodeHeight)
+    .attr("rx", n => n.data.type === "answer" ? 20 : 4)  // pill for answers
+    .attr("ry", n => n.data.type === "answer" ? 20 : 4);
+
+  // Titles: either single line (answer/license) or two lines (groups/strategies).
+  nodeEnter.each(function (n) {
+    const lines =
+      n.data.type === "license" ? [n.data.label] :
+        n.data.type === "answer" ? [n.data.label] :
+          splitIntoTwoLines(n.data.label);
+
+    const groupSel = d3.select(this);
+    const lineHeight = 14;                                   // px
+    // Create <text> centered inside the box (vertical center accounts for #lines).
+    const textSel = groupSel.append("text")
+      .attr("text-anchor", "middle")
+      .attr("dominant-baseline", "middle")
+      .attr("x", getNodeWidth(n) / 2)
+      .attr("y", getNodeHeight(n) / 2 - (lines.length - 1) * lineHeight / 2)
+      .attr("fill",
+        n.data.type === "license"                                 // colored license text
+          ? (n.data.color === "yellow" ? "#d4a400"
+            : n.data.color === "blue" ? "#3d78bf"
+              : "#4f7015")
+          : null)
+      .attr("font-weight", n.data.type === "license" ? "700" : null);
+
+    // Add each line as <tspan>, horizontally centered.
+    textSel.selectAll("tspan")
+      .data(lines)
+      .enter()
+      .append("tspan")
+      .attr("x", getNodeWidth(n) / 2)
+      .attr("dy", (l, i) => i ? lineHeight : 0)
+      .text(l => l);
+  });
+
+  // MERGE: move nodes to new positions.
+  nodeJoin.merge(nodeEnter)
+    .transition().duration(ANIM_DURATION)
+    .attr("transform", n => `translate(${n.x},${n.y})`);
+
+  // EXIT: animate node collapse toward source, then remove.
+  nodeJoin.exit()
+    .transition().duration(ANIM_DURATION / 1.5)
+    .attr("transform", n => `translate(${sourceNode.x},${sourceNode.y})`)
+    .remove();
+
+  // Save current positions for the next transition start.
+  root.descendants().forEach(n => { n.x0 = n.x; n.y0 = n.y; });
+}
+
+//* -------------------- 9) LINK PATH (orthogonal) ---------------------- *
+// Build an orthogonal (down, across, down) path between two nodes.
+// If x-centers are almost equal, draw a straight vertical line.
+function buildOrthogonalLinkPath(link) {
+  const x0 = link.source.x + getNodeWidth(link.source) / 2; // source center X
+  const y0 = link.source.y + getNodeHeight(link.source);    // source bottom Y
+  const x1 = link.target.x + getNodeWidth(link.target) / 2; // target center X
+  const y1 = link.target.y;                                 // target top Y
+  return Math.abs(x1 - x0) < 1
+    ? `M${x0},${y0} V${y1}`                                  // straight down
+    : `M${x0},${y0} V${y1 - 10} H${x1} V${y1}`;             // down, across, down
+}
+
+//* -------------------- 10) BOOTSTRAP & RESIZE ------------------------- *
+// Wrap raw data as a D3 hierarchy for layout/joins.
+const root = d3.hierarchy(decisionTreeData, d => d.children);
+
+// Initial sizing of canvas and grid.
+computeLayoutMetrics();
+// Initialize old positions (for first transition).
+root.x0 = root.y0 = 0;
+// Collapse everything (start compact).
+root.descendants().forEach(collapseAllSubtrees);
+// First render.
+renderAndLayout(root);
+// Show side info for root initially.
+renderInfoPanel(root);
+
+// Recompute metrics on container resize and re-render without scaling content.
+const resizeObserver = new ResizeObserver(() => {
+  computeLayoutMetrics();   // recompute viewBox and geometry
+  renderAndLayout(root);    // reflow and redraw where nodes currently are
+});
+// Observe the actual <svg> element for size changes.
+resizeObserver.observe(svgRoot.node());

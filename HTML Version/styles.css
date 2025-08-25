@@ -1,0 +1,91 @@
+/* Базовая раскладка: контейнер на весь экран (можно задать фиксированную высоту) */
+html,body{height:100%;margin:0}
+.layout{height:100dvh;display:flex;background:#0c1a0a}
+.diagram{
+  position:relative;
+  margin:auto;
+  width:min(1200px, 96vw);
+  height:min(900px, 90dvh);
+  background:#0f2010;
+  border:1px solid #1d3520;
+  border-radius:10px;
+  box-shadow:0 6px 22px rgba(0,0,0,.35);
+  overflow:hidden; /* без прокрутки, диаграмма вписывается */
+}
+
+/* Слои */
+.links{ position:absolute; inset:0; display:block; }
+.nodes{ position:absolute; inset:0; }
+.info { position:absolute; inset:0; pointer-events:none; }
+
+/* Узел-обёртка */
+.node{
+  position:absolute;
+  color:#fff;
+  text-align:center;
+  line-height:1.2;
+  padding:0; /* размеры задаются из JS */
+  border-radius:4px;
+  box-sizing:border-box;
+  transition: left .22s ease, top .22s ease, transform .22s ease;
+  will-change: left, top, transform;
+  cursor:pointer;
+  user-select:none;
+}
+
+/* Виды узлов */
+.node.question, .node.answerGroup { background:#385b2c; }
+.node.answer{ background:#385b2c; border-radius:20px; }
+.node.strategy{ background:#3d78bf; }
+.node.blueBox { background:#3d78bf; }
+.node.greenBox{ background:#95b426; }
+.node.yellow  { background:#f6d500; color:#000; }
+
+/* Лицензии — «таблички», без фона, только жирный цветной текст */
+.node.license{
+  background:transparent;
+  color:inherit;
+  font-weight:700;
+  border:none;
+  cursor:default;
+}
+
+/* Цвета текста лицензий */
+.node.license.blue   { color:#3d78bf; }
+.node.license.yellow { color:#d4a400; }
+.node.license.green  { color:#4f7015; }
+
+/* Текст внутри нода */
+.node .label{
+  display:flex; align-items:center; justify-content:center;
+  width:100%; height:100%;
+  padding:4px 6px;
+  font-family:"Open Sans", Arial, sans-serif;
+  font-weight:600;
+  font-size:14px;
+}
+.node.answer .label{ font-weight:700; }
+
+/* Линии */
+canvas.links{ background:transparent; }
+
+/* Инфоблок — просто текст слева от активного узла */
+.info-bubble{
+  position:absolute;
+  max-width:260px;
+  color:#e8f1e8;
+  font:13px/1.15 "Open Sans", Arial, sans-serif;
+  background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.15);
+  padding:8px 10px;
+  border-radius:8px;
+  backdrop-filter: blur(2px);
+}
+
+/* Адаптив: чуть крупнее текст на больших экранах */
+@media (min-width: 1100px){
+  .node .label{ font-size:15px; }
+}
+@media (max-width: 520px){
+  .node .label{ font-size:13px; }
+}
