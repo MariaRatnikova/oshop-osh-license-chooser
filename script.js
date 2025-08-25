@@ -225,47 +225,109 @@ function getDefaultInfoText(node) {
   return node.data.info || "";
 }
 
-//* -------------------- 5) INFO PANEL (SVG) ---------------------------- *
-// Renders a wrapped text block left to the clicked node as side-help.
-function renderInfoPanel(node) {
-  const SIDE_GAP = 40;                 // distance between node and text block
-  const MAX_LINE_W = 220;                // max width for wrapping (px in viewBox)
-  const FONT_SIZE = 13;                 // font size (px)
-  const LINE_H = 15;                 // line height (px)
-  const FONT_SPEC = `${FONT_SIZE}px "Open Sans",Arial`; // font shorthand
+//* -------------------- 5) SIDE CAPTIONS (left side, auto-hide) ---------
+// Draw row captions on the LEFT of the diagram. A caption is shown only
+// while there are multiple visible choices in that row. Once the user
+// clicks and only one option remains, the caption disappears. The last
+// row ("licenses") is shown whenever license leaves are visible.
+function renderSideCaptions() {
+  const SIDE_GAP = 18;                   // gap between caption block and the leftmost node
+  const MAX_LINE_W = 280;                // max wrap width (viewBox pixels)
+  const FONT_SIZE = 13;
+  const LINE_H = 15;
+  const FONT_SPEC = `${FONT_SIZE}px "Open Sans", Arial`;
 
-  layerInfoGroup.selectAll("*").remove();                                 // clear previous panel
+  // wrap helper (pixel-aware, uses hidden <text> for measurement)
+  function wrap(raw) { return wrapTextToWidth(raw, MAX_LINE_W, FONT_SPEC); }
 
-  // Normalize content: replace <br> with newlines and wrap to width.
-  const rawText = (node.data.info || getDefaultInfoText(node)).replace(/<br\s*\/?>/gi, "\n");
-  const wrappedLines = rawText.split(/\n+/).flatMap(p => wrapTextToWidth(p, MAX_LINE_W, FONT_SPEC));
+  // measure the widest wrapped line to compute caption block width
+  function measureBlockWidth(lines) {
+    const probe = svgRoot.append("text")
+      .attr("font", FONT_SPEC)
+      .attr("visibility", "hidden");
+    let widest = 0;
+    lines.forEach(l => {
+      probe.text(l);
+      widest = Math.max(widest, probe.node().getComputedTextLength());
+    });
+    probe.remove();
+    return widest;
+  }
 
-  // Measure widest line to compute block box.
-  const probe = svgRoot.append("text").attr("font", FONT_SPEC).attr("visibility", "hidden");
-  let widest = 0;
-  wrappedLines.forEach(line => {
-    probe.text(line);
-    widest = Math.max(widest, probe.node().getComputedTextLength());
+  // clear previous captions
+  layerInfoGroup.selectAll("*").remove();
+
+  // visible nodes per current state (uses .children, not ._children)
+  const visible = root.descendants();
+
+  // collect rows by node type + the caption text for each row
+  const rows = [
+    {
+      // Row 1: "Ja / Nein" answers (question disappears after a choice)
+      nodes: visible.filter(n => n.data.type === "answer"),
+      text: "Werden fremde Komponenten (Designs) verwendet?",
+      showWhen: nodes => nodes.length >= 2
+    },
+    {
+      // Row 2: groups (Freizügige / Schwache / Starke ...)
+      nodes: visible.filter(n => n.data.type === "answerGroup"),
+      text: "Restriktivste Lizenz (stärkstes Copyleft) der verwendeten Komponenten?",
+      showWhen: nodes => nodes.length >= 2
+    },
+    {
+      // Row 3: strategies
+      nodes: visible.filter(n => n.data.type === "strategy"),
+      text: "Strategische Möglichkeiten",
+      showWhen: nodes => nodes.length >= 2
+    },
+    {
+      // Row 4: licenses (shown whenever licenses are visible)
+      nodes: visible.filter(n => n.data.type === "license"),
+      text: "Mögliche Lizenzen für das Projekt/die Baugruppe",
+      showWhen: nodes => nodes.length > 0
+    }
+  ];
+
+  // render each active row caption on the LEFT side
+  rows.forEach(row => {
+    if (!row.nodes.length) return;
+    if (!row.showWhen(row.nodes)) return; // auto-hide when a row is "resolved"
+
+    // left edge of the row (leftmost node x)
+    let minLeft = Infinity;
+    // vertical center of the row (average of node centers)
+    const centers = [];
+
+    row.nodes.forEach(n => {
+      const w = getNodeWidth(n), h = getNodeHeight(n);
+      const left = n.x;
+      if (left < minLeft) minLeft = left;
+      centers.push(n.y + h / 2);
+    });
+
+    const cy = centers.reduce((a, b) => a + b, 0) / centers.length;
+
+    // wrap + measure block
+    const lines = wrap(row.text);
+    const blockW = measureBlockWidth(lines);
+
+    // place caption block to the LEFT of the row
+    const cx = minLeft - SIDE_GAP - blockW;
+
+    // draw lines (left-aligned text inside block)
+    const g = layerInfoGroup.append("g")
+      .attr("transform", `translate(${cx},${cy - (lines.length - 1) * LINE_H / 2})`);
+
+    lines.forEach((line, i) => {
+      g.append("text")
+        .attr("x", 0)                       // start at block left
+        .attr("y", i * LINE_H)
+        .attr("text-anchor", "start")       // left alignment
+        .attr("font", FONT_SPEC)
+        .attr("fill", "#222")
+        .text(line);
+    });
   });
-  probe.remove();
-
-  const blockWidth = widest;                      // text block width
-  const blockHeight = wrappedLines.length * LINE_H;// text block height
-  // Position the block: left to node, vertically centered to node box.
-  const blockX = node.x - SIDE_GAP - blockWidth;
-  const blockY = node.y + getNodeHeight(node) / 2 - blockHeight / 2;
-
-  // Create a group and place each line as separate <text>.
-  const g = layerInfoGroup.append("g").attr("transform", `translate(${blockX},${blockY})`);
-  g.selectAll("text")
-    .data(wrappedLines)
-    .enter()
-    .append("text")
-    .attr("x", 0)
-    .attr("y", (l, i) => (i + 0.8) * LINE_H)    // baseline offset per line
-    .attr("font", FONT_SPEC)
-    .attr("fill", "#000")
-    .text(l => l);
 }
 
 //* -------------------- 6) STATE HELPERS (focus / collapse) ------------- *
@@ -398,7 +460,7 @@ function handleNodeClick(event, node) {
   }
 
   renderAndLayout(nodeToReLayout);                          // recompute layout + redraw
-  renderInfoPanel(node);                                    // update info panel to clicked node
+  renderSideCaptions();                                    // update info panel to clicked node
 }
 
 //* -------------------- 8) RENDER / UPDATE ----------------------------- *
@@ -449,7 +511,7 @@ function renderAndLayout(sourceNode) {
   layerNodesGroup.transition(tr).attr("transform", `translate(${shiftX},${shiftY})`);
   layerLinksGroup.transition(tr).attr("transform", `translate(${shiftX},${shiftY})`);
   layerInfoGroup.transition(tr).attr("transform", `translate(${shiftX},${shiftY})`);
-
+  renderSideCaptions();
   // 7) LINKS: draw/update/remove with orthogonal path generator.
   layerLinksGroup.selectAll("path")
     .data(root.links(), link => link.target.data.id)       // key by target node id
@@ -555,7 +617,7 @@ root.descendants().forEach(collapseAllSubtrees);
 // First render.
 renderAndLayout(root);
 // Show side info for root initially.
-renderInfoPanel(root);
+renderSideCaptions();
 
 // Recompute metrics on container resize and re-render without scaling content.
 const resizeObserver = new ResizeObserver(() => {
